@@ -21,4 +21,16 @@ class RequestLoggingAutoConfigurationTest {
         runner.withPropertyValues("platform.request-logging.enabled=false")
                 .run(context -> assertThat(context).doesNotHaveBean(RequestLoggingAutoConfiguration.class));
     }
+
+    @Test
+    void 헤더_이름이_비어_있으면_시작할_때_실패한다() {
+        runner.withPropertyValues("platform.request-logging.trace-id.header= ")
+                .run(context -> assertThat(context).hasFailed());
+    }
+
+    @Test
+    void 헤더_이름에_쓸_수_없는_문자가_있으면_시작할_때_실패한다() {
+        runner.withPropertyValues("platform.request-logging.trace-id.header=X Request:Id")
+                .run(context -> assertThat(context).hasFailed());
+    }
 }

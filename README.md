@@ -55,6 +55,21 @@ platform:
       outbound-hosts: []               # 비우면 모든 호스트에 헤더를 붙입니다
 ```
 
+### 서비스마다 요청 ID 헤더 바꾸기
+
+서비스나 앞단 게이트웨이가 이미 다른 헤더를 쓰고 있으면 `trace-id.header`만 바꿉니다. 받을 때, 응답 헤더로 돌려줄 때, 다른 서버를 부를 때 모두 이 이름을 씁니다.
+
+```yaml
+platform:
+  request-logging:
+    trace-id:
+      header: X-Request-Id
+```
+
+- 기본값은 `X-Correlation-Id`입니다.
+- 서로 호출하는 서비스끼리는 같은 이름을 써야 요청 ID가 이어집니다.
+- 비어 있거나 HTTP 헤더 이름에 쓸 수 없는 문자(공백, `:` 등)가 있으면 애플리케이션이 시작할 때 실패합니다.
+
 ## 자동으로 적용되지 않는 경우
 
 - `new ThreadPoolTaskExecutor()`가 아닌 `CompletableFuture.supplyAsync`(공용 ForkJoinPool)는 `MdcTaskDecorator.wrap(...)`으로 감쌉니다.

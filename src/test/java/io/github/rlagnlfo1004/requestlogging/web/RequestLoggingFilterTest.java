@@ -46,6 +46,22 @@ class RequestLoggingFilterTest {
     }
 
     @Test
+    void 헤더_이름을_바꾸면_그_헤더로_받고_돌려준다() throws Exception {
+        properties.getTraceId().setHeader("X-Request-Id");
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/orders/1");
+        request.addHeader("X-Request-Id", "gw-5678");
+        request.addHeader("X-Correlation-Id", "ignored");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        AtomicReference<String> seen = new AtomicReference<>();
+
+        filter().doFilter(request, response, (req, res) -> seen.set(MDC.get("traceId")));
+
+        assertThat(seen.get()).isEqualTo("gw-5678");
+        assertThat(response.getHeader("X-Request-Id")).isEqualTo("gw-5678");
+        assertThat(response.getHeader("X-Correlation-Id")).isNull();
+    }
+
+    @Test
     void 요청_ID_가_없으면_새로_만든다() throws Exception {
         MockHttpServletResponse response = new MockHttpServletResponse();
         filter().doFilter(new MockHttpServletRequest("GET", "/"), response, (req, res) -> { });

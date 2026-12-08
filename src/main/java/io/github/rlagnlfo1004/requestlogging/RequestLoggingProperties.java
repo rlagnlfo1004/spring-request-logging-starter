@@ -3,6 +3,7 @@ package io.github.rlagnlfo1004.requestlogging;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.util.unit.DataSize;
 
@@ -48,6 +49,9 @@ public class RequestLoggingProperties {
 
     public static class TraceId {
 
+        /** RFC 9110 의 token: HTTP 헤더 이름에 쓸 수 있는 문자. */
+        private static final Pattern HEADER_NAME = Pattern.compile("[!#$%&'*+.^_`|~0-9A-Za-z-]+");
+
         /** 요청 ID 를 주고받는 HTTP 헤더. */
         private String header = "X-Correlation-Id";
 
@@ -61,8 +65,18 @@ public class RequestLoggingProperties {
             return header;
         }
 
+        /**
+         * 서비스마다 다른 헤더를 쓸 수 있다. 받을 때, 응답할 때, 다른 서버를 부를 때 모두 이 이름을 쓴다.
+         * 비어 있거나 HTTP 헤더 이름에 쓸 수 없는 문자가 있으면 시작할 때 실패시킨다. 그대로 두면 요청 ID 를
+         * 받지도 보내지도 못한 채 조용히 새 ID 만 만들기 때문이다.
+         */
         public void setHeader(String header) {
-            this.header = header;
+            String name = header == null ? "" : header.strip();
+            if (!HEADER_NAME.matcher(name).matches()) {
+                throw new IllegalArgumentException(
+                        "platform.request-logging.trace-id.header 는 HTTP 헤더 이름이어야 합니다: '" + header + "'");
+            }
+            this.header = name;
         }
 
         public String getMdcKey() {
