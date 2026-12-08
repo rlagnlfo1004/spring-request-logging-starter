@@ -2,14 +2,18 @@
 
 요청 로그 · MDC · 마스킹 스타터
 
-여러 서버가 같은 형식으로 요청 로그를 남기고, 개인정보를 같은 규칙으로 가리게 합니다.
+의존성 한 줄만 추가하면 모든 로그 줄에 요청 ID(traceId)가 붙고, 그 ID가 비동기 작업과 다른 서버 호출까지 따라가며, 요청마다 같은 형식의 접근 로그 한 줄이 남습니다. 서비스 코드는 고치지 않습니다.
 
-## 제공할 기능
+## 제공하는 기능
 
-- 모든 로그 줄에 requestId를 붙이는 MDC 필터
-- 요청·응답 로그 형식과 크기 제한
-- 개인정보 마스킹 규칙
-- 공통 logback 설정
+| 기능 | 하는 일 |
+| --- | --- |
+| 요청 ID | `X-Correlation-Id` 헤더를 검증해서 쓰거나 새로 만들어 MDC `traceId`와 응답 헤더에 넣습니다 |
+| 비동기 전파 | 컨텍스트의 모든 `ThreadPoolTaskExecutor`에 MDC를 옮기는 데코레이터를 붙입니다 |
+| 서버 간 전파 | `RestClient.Builder`, `RestTemplateBuilder`로 만든 클라이언트의 요청에 요청 ID 헤더를 붙입니다 |
+| 접근 로그 | 요청마다 logfmt 한 줄을 남깁니다: `http_request method=GET uri=/orders/1 route=/orders/{id} status=200 dur_ms=12` |
+| 바디 로그 | 켜면 요청·응답 바디를 상한(기본 1KB)까지 복사해 마스킹한 뒤 `http_body` 한 줄로 남깁니다 |
+| 마스킹 | 민감한 키(password, token 등)와 주민등록번호·카드 번호·휴대폰 번호 모양의 값을 가립니다 |
 
 ## 사용 방법
 
@@ -19,17 +23,45 @@ dependencies {
 }
 ```
 
+logback 패턴에 `%X{traceId:-}`를 넣으면 모든 줄에 요청 ID가 찍힙니다.
+
+```xml
+<pattern>%d{HH:mm:ss.SSS} %-5level [%X{traceId:-}] %logger{0} - %msg%n</pattern>
+```
+
+기본값을 바꿀 때만 설정을 씁니다.
+
 ```yaml
 platform:
   request-logging:
-    enabled: true   # false 면 자동 설정을 끈다
+    enabled: true                      # false면 스타터 전체를 끕니다
+    trace-id:
+      header: X-Correlation-Id
+      mdc-key: traceId
+      length: 8
+    access-log:
+      enabled: true
+      slow-threshold: 3s               # 넘으면 WARN
+      exclude-prefixes: [/swagger-ui, /v3/api-docs, /actuator]
+    body:
+      enabled: false
+      max-size: 1KB
+      content-types: [application/json, application/x-www-form-urlencoded, text/plain]
+    masking:
+      additional-keys: []
+    propagation:
+      async: true
+      outbound: true
+      outbound-hosts: []               # 비우면 모든 호스트에 헤더를 붙입니다
 ```
+
+## 자동으로 적용되지 않는 경우
+
+- `new ThreadPoolTaskExecutor()`가 아닌 `CompletableFuture.supplyAsync`(공용 ForkJoinPool)는 `MdcTaskDecorator.wrap(...)`으로 감쌉니다.
+- `RestClient.create()`, `new RestTemplate()`으로 만든 클라이언트에는 `TraceIdPropagationInterceptor`를 직접 등록합니다.
+- 서비스 고유의 접근 로그 필드는 `AccessLogFieldContributor` 빈으로 덧붙입니다.
 
 ## 요구 사항
 
-- Java 21
+- Java 17
 - Spring Boot 4.1
-
-## 상태
-
-초기 구성 단계입니다. 자동 설정 뼈대와 켜기·끄기 프로퍼티만 있습니다.
