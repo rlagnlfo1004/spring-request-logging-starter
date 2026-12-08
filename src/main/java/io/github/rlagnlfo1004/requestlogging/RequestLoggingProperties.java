@@ -18,6 +18,7 @@ public class RequestLoggingProperties {
     private final Body body = new Body();
     private final Masking masking = new Masking();
     private final Propagation propagation = new Propagation();
+    private final OutboundLog outboundLog = new OutboundLog();
 
     public boolean isEnabled() {
         return enabled;
@@ -45,6 +46,10 @@ public class RequestLoggingProperties {
 
     public Propagation getPropagation() {
         return propagation;
+    }
+
+    public OutboundLog getOutboundLog() {
+        return outboundLog;
     }
 
     public static class TraceId {
@@ -219,6 +224,31 @@ public class RequestLoggingProperties {
 
         public void setOutboundHosts(List<String> outboundHosts) {
             this.outboundHosts = outboundHosts;
+        }
+    }
+
+    public static class OutboundLog {
+
+        /** RestClient·RestTemplate 으로 나가는 호출마다 http_client 한 줄을 남길지 정한다. */
+        private boolean enabled = true;
+
+        /** 응답을 받을 때까지 걸린 시간이 이 값을 넘으면 http_client 로그를 WARN 으로 올린다. */
+        private Duration slowThreshold = Duration.ofSeconds(3);
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public Duration getSlowThreshold() {
+            return slowThreshold;
+        }
+
+        public void setSlowThreshold(Duration slowThreshold) {
+            this.slowThreshold = slowThreshold;
         }
     }
 }

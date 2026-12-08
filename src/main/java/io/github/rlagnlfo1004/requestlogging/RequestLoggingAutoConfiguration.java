@@ -2,6 +2,7 @@ package io.github.rlagnlfo1004.requestlogging;
 
 import io.github.rlagnlfo1004.requestlogging.async.MdcExecutorPostProcessor;
 import io.github.rlagnlfo1004.requestlogging.masking.SensitiveDataMasker;
+import io.github.rlagnlfo1004.requestlogging.outbound.OutboundLogInterceptor;
 import io.github.rlagnlfo1004.requestlogging.outbound.TraceIdPropagationInterceptor;
 import io.github.rlagnlfo1004.requestlogging.trace.TraceIdResolver;
 import io.github.rlagnlfo1004.requestlogging.web.AccessLogFieldContributor;
@@ -91,6 +92,32 @@ public class RequestLoggingAutoConfiguration {
         /** RestTemplateBuilder 로 만든 RestTemplate 에만 적용된다. new RestTemplate() 은 직접 붙여야 한다. */
         @Bean
         public RestTemplateCustomizer traceIdRestTemplateCustomizer(TraceIdPropagationInterceptor interceptor) {
+            return restTemplate -> restTemplate.getInterceptors().add(interceptor);
+        }
+    }
+
+    /** 요청 ID 전파(propagation.outbound)와 따로 켜고 끈다. 헤더는 보내지 않고 호출 로그만 남기는 서비스도 있기 때문이다. */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(RestClientCustomizer.class)
+    @ConditionalOnProperty(prefix = "platform.request-logging.outbound-log", name = "enabled", havingValue = "true",
+            matchIfMissing = true)
+    static class OutboundLogConfiguration {
+
+        @Bean
+        @ConditionalOnMissingBean
+        public OutboundLogInterceptor outboundLogInterceptor(RequestLoggingProperties properties) {
+            return new OutboundLogInterceptor(properties.getOutboundLog().getSlowThreshold());
+        }
+
+        /** RestClient.Builder 로 만든 클라이언트에만 적용된다. RestClient.create() 로 만든 클라이언트는 직접 붙여야 한다. */
+        @Bean
+        public RestClientCustomizer outboundLogRestClientCustomizer(OutboundLogInterceptor interceptor) {
+            return builder -> builder.requestInterceptor(interceptor);
+        }
+
+        /** RestTemplateBuilder 로 만든 RestTemplate 에만 적용된다. new RestTemplate() 은 직접 붙여야 한다. */
+        @Bean
+        public RestTemplateCustomizer outboundLogRestTemplateCustomizer(OutboundLogInterceptor interceptor) {
             return restTemplate -> restTemplate.getInterceptors().add(interceptor);
         }
     }

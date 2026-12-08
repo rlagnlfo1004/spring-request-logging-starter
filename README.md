@@ -53,7 +53,24 @@ platform:
       async: true
       outbound: true
       outbound-hosts: []               # 비우면 모든 호스트에 헤더를 붙입니다
+    outbound-log:
+      enabled: true                    # 나가는 호출마다 http_client 한 줄
+      slow-threshold: 3s               # 넘으면 WARN
 ```
+
+### 나가는 호출 로그
+
+`RestClient.Builder`, `RestTemplateBuilder`로 만든 클라이언트가 다른 서버나 외부 API를 호출하면, 호출한 쪽에 한 줄이 남습니다. 상대가 이 스타터를 쓰지 않아도 남습니다.
+
+```
+http_client method=POST host=api.payments.example uri=/v1/cancel status=200 dur_ms=412
+http_client method=GET host=member-api uri=/members/2 status=- dur_ms=3004 error=SocketTimeoutException
+```
+
+- `uri`에는 경로만 남기고 쿼리 문자열은 남기지 않습니다. API 키나 토큰이 쿼리에 들어가는 경우가 있기 때문입니다.
+- `dur_ms`는 응답 헤더를 받을 때까지의 시간이며, 응답 바디를 읽는 시간은 포함하지 않습니다.
+- 응답이 5xx이거나, `slow-threshold`를 넘었거나, 연결 실패·타임아웃으로 예외가 나면 WARN으로 남습니다.
+- 로거 이름은 `io.github.rlagnlfo1004.requestlogging.client`입니다.
 
 ### 서비스마다 요청 ID 헤더 바꾸기
 
@@ -73,7 +90,7 @@ platform:
 ## 자동으로 적용되지 않는 경우
 
 - `new ThreadPoolTaskExecutor()`가 아닌 `CompletableFuture.supplyAsync`(공용 ForkJoinPool)는 `MdcTaskDecorator.wrap(...)`으로 감쌉니다.
-- `RestClient.create()`, `new RestTemplate()`으로 만든 클라이언트에는 `TraceIdPropagationInterceptor`를 직접 등록합니다.
+- `RestClient.create()`, `new RestTemplate()`으로 만든 클라이언트에는 `TraceIdPropagationInterceptor`와 `OutboundLogInterceptor`를 직접 등록합니다.
 - 서비스 고유의 접근 로그 필드는 `AccessLogFieldContributor` 빈으로 덧붙입니다.
 
 ## 요구 사항

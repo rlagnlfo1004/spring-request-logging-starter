@@ -3,12 +3,12 @@ package io.github.rlagnlfo1004.requestlogging.web;
 import java.util.Map;
 
 /** logfmt(key=value key2="공백 있는 값") 한 줄을 만든다. Loki 에서 | logfmt 로 바로 파싱된다. */
-final class Logfmt {
+public final class Logfmt {
 
     private Logfmt() {
     }
 
-    static String line(String event, Map<String, Object> fields) {
+    public static String line(String event, Map<String, Object> fields) {
         StringBuilder sb = new StringBuilder(event);
         fields.forEach((key, value) -> {
             if (value != null) {
