@@ -78,23 +78,28 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
         int limit = (int) properties.getBody().getMaxSize().toBytes();
         HttpServletRequest req = captureBody ? new BoundedCachingRequestWrapper(request, limit) : request;
         HttpServletResponse res = captureBody ? new BoundedCachingResponseWrapper(response, limit) : response;
+        Throwable failure = null;
         try {
             chain.doFilter(req, res);
+        } catch (IOException | ServletException | RuntimeException | Error e) {
+            failure = e;
+            throw e;
         } finally {
             if (res instanceof BoundedCachingResponseWrapper wrapper) {
                 wrapper.flushWriter();
             }
-            logSafely(req, res, startedAt);
+            logSafely(req, res, startedAt, failure);
             // 이 필터가 가장 바깥에 있으므로, 안쪽 필터가 넣은 값(회원 번호 등)까지 함께 비운다.
             MDC.clear();
         }
     }
 
     /** 로그를 만들다 실패해도 응답은 이미 나갔거나 나가는 중이다. 로깅 때문에 요청이 실패하지 않게 예외를 삼킨다. */
-    private void logSafely(HttpServletRequest request, HttpServletResponse response, long startedAt) {
+    private void logSafely(HttpServletRequest request, HttpServletResponse response, long startedAt,
+            Throwable failure) {
         try {
             if (properties.getAccessLog().isEnabled()) {
-                writeAccessLog(request, response, startedAt);
+                writeAccessLog(request, response, startedAt, failure);
             }
             if (request instanceof BoundedCachingRequestWrapper req
                     && response instanceof BoundedCachingResponseWrapper res) {
@@ -105,20 +110,25 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
         }
     }
 
-    private void writeAccessLog(HttpServletRequest request, HttpServletResponse response, long startedAt) {
+    private void writeAccessLog(HttpServletRequest request, HttpServletResponse response, long startedAt,
+            Throwable failure) {
         long durationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt);
+        int status = status(response, failure);
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("method", request.getMethod());
         fields.put("uri", request.getRequestURI());
         fields.put("route", route(request));
-        fields.put("status", response.getStatus());
+        fields.put("status", status);
         fields.put("dur_ms", durationMs);
+        if (failure != null) {
+            fields.put("error", failure.getClass().getSimpleName());
+        }
         for (AccessLogFieldContributor contributor : contributors) {
             contributor.contribute(request, response, fields);
         }
         String line = Logfmt.line("http_request", fields);
         boolean slow = durationMs >= properties.getAccessLog().getSlowThreshold().toMillis();
-        if (response.getStatus() >= 500 || slow) {
+        if (status >= 500 || slow) {
             log.warn(line);
         } else {
             log.info(line);
@@ -137,7 +147,18 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
         if (loggable(response.getContentType())) {
             fields.put("res", body(response.capturedBody(), response.truncated(), response.totalBytes()));
         }
-        log.info(Logfmt.line("http_body", fields));
+        if (!fields.isEmpty()) {
+            log.info(Logfmt.line("http_body", fields));
+        }
+    }
+
+    /**
+     * 처리되지 않은 예외가 필터 밖으로 나가면, 컨테이너는 필터가 끝난 뒤에야 500 을 정한다. 그래서 finally 시점의 상태 코드는
+     * 아직 200 이다. 예외가 있었고 아직 오류 상태가 아니면 500 으로 기록한다.
+     */
+    private static int status(HttpServletResponse response, Throwable failure) {
+        int status = response.getStatus();
+        return failure != null && status < 400 ? 500 : status;
     }
 
     private String body(String captured, boolean truncated, long totalBytes) {

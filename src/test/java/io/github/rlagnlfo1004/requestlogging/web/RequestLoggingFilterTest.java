@@ -81,6 +81,29 @@ class RequestLoggingFilterTest {
     }
 
     @Test
+    void 처리되지_않은_예외는_상태가_200_이어도_500_으로_기록한다(CapturedOutput output) {
+        FilterChain failing = (req, res) -> {
+            throw new IllegalStateException("결제 취소 실패");
+        };
+        try {
+            filter().doFilter(new MockHttpServletRequest("GET", "/orders/1/cancel"), new MockHttpServletResponse(),
+                    failing);
+        } catch (Exception ignored) {
+            // 예외는 그대로 전파된다
+        }
+        assertThat(output).contains("WARN")
+                .contains("http_request method=GET uri=/orders/1/cancel route=- status=500")
+                .contains("error=IllegalStateException");
+    }
+
+    @Test
+    void 남길_바디가_없으면_http_body_줄을_남기지_않는다(CapturedOutput output) throws Exception {
+        properties.getBody().setEnabled(true);
+        filter().doFilter(new MockHttpServletRequest("GET", "/ping"), new MockHttpServletResponse(), (req, res) -> { });
+        assertThat(output).contains("uri=/ping").doesNotContain("http_body");
+    }
+
+    @Test
     void 제외_경로는_처리하지_않는다(CapturedOutput output) throws Exception {
         MockHttpServletResponse response = new MockHttpServletResponse();
         filter().doFilter(new MockHttpServletRequest("GET", "/actuator/health"), response, (req, res) -> { });
