@@ -13,13 +13,39 @@ java {
     withSourcesJar()
 }
 
+// Spring Boot 3 와 4 를 함께 지원한다. 두 버전은 RestClient 커스터마이저 패키지가 다르다.
+// main 은 Boot 4 로 컴파일하고, Boot 3 전용 자동 구성(src/boot3)은 Boot 3 로 따로 컴파일해 같은 jar 에 넣는다.
+// boot3Test 는 Boot 3 의존성만으로 jar 의 내용물(main + boot3)을 띄워서 Boot 3 서비스에서도 동작하는지 확인한다.
+def boot3Version = '3.4.4'
+def boot4Version = '4.1.0'
+
+sourceSets {
+    boot3 {
+        compileClasspath += sourceSets.main.output
+    }
+    // 배포 jar 에는 boot3 클래스도 들어 있으므로 Boot 4 테스트도 그 상태로 돌린다.
+    test {
+        runtimeClasspath += sourceSets.boot3.output
+    }
+    boot3Test {
+        compileClasspath += sourceSets.main.output + sourceSets.boot3.output
+        runtimeClasspath += sourceSets.main.output + sourceSets.boot3.output
+    }
+}
+
 repositories {
     mavenCentral()
 }
 
 dependencyManagement {
     imports {
-        mavenBom 'org.springframework.boot:spring-boot-dependencies:4.1.0'
+        mavenBom "org.springframework.boot:spring-boot-dependencies:${boot4Version}"
+    }
+    configurations(project.configurations.boot3CompileClasspath, project.configurations.boot3TestCompileClasspath,
+            project.configurations.boot3TestRuntimeClasspath) {
+        imports {
+            mavenBom "org.springframework.boot:spring-boot-dependencies:${boot3Version}"
+        }
     }
 }
 
@@ -37,6 +63,33 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc'
     testImplementation 'org.springframework.boot:spring-boot-starter-restclient'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+    boot3CompileOnly 'org.springframework.boot:spring-boot-autoconfigure'
+    boot3CompileOnly 'org.springframework:spring-web'
+
+    boot3TestImplementation 'org.springframework.boot:spring-boot-starter-test'
+    boot3TestImplementation 'org.springframework.boot:spring-boot-starter-web'
+    boot3TestRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('jar') {
+    from sourceSets.boot3.output
+}
+
+tasks.named('sourcesJar') {
+    from sourceSets.boot3.allSource
+}
+
+def boot3Test = tasks.register('boot3Test', Test) {
+    description = 'Spring Boot 3 의존성으로 스타터를 띄워 테스트한다.'
+    group = 'verification'
+    testClassesDirs = sourceSets.boot3Test.output.classesDirs
+    classpath = sourceSets.boot3Test.runtimeClasspath
+    useJUnitPlatform()
+}
+
+tasks.named('check') {
+    dependsOn boot3Test
 }
 
 tasks.named('test') {

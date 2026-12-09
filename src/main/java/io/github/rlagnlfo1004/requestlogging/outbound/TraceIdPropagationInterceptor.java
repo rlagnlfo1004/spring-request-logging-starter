@@ -30,7 +30,8 @@ public class TraceIdPropagationInterceptor implements ClientHttpRequestIntercept
     public ClientHttpResponse intercept(HttpRequest request, byte[] body, ClientHttpRequestExecution execution)
             throws IOException {
         String traceId = MDC.get(mdcKey);
-        if (traceId != null && allowed(request.getURI().getHost()) && !request.getHeaders().containsHeader(header)) {
+        // containsHeader 는 Spring Framework 7(Boot 4)에만 있다. Boot 3 에서도 돌아야 하므로 양쪽에 있는 getFirst 로 확인한다.
+        if (traceId != null && allowed(request.getURI().getHost()) && request.getHeaders().getFirst(header) == null) {
             request.getHeaders().set(header, traceId);
         }
         return execution.execute(request, body);

@@ -95,5 +95,8 @@ platform:
 
 ## 요구 사항
 
-- Java 17
-- Spring Boot 4.1
+- Java 17 이상
+- Spring Boot 3.4 이상의 3.x, 또는 Spring Boot 4.x
+- 서블릿 기반 웹 애플리케이션(Spring MVC). WebFlux에는 접근 로그 필터가 붙지 않습니다.
+
+Spring Boot 3과 4는 `RestClient`·`RestTemplate` 커스터마이저의 패키지가 다릅니다. 스타터 jar에는 두 버전용 자동 구성이 모두 들어 있고, 서비스의 Spring Boot 버전에 맞는 쪽만 켜집니다. 빌드할 때 Spring Boot 3.4.4와 4.1.0으로 각각 테스트합니다(`./gradlew test boot3Test`).

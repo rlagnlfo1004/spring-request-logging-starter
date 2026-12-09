@@ -1,1 +1,2 @@
 io.github.rlagnlfo1004.requestlogging.RequestLoggingAutoConfiguration
+io.github.rlagnlfo1004.requestlogging.RequestLoggingBoot3RestClientAutoConfiguration
