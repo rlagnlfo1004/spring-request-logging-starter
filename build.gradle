@@ -50,11 +50,13 @@ dependencyManagement {
 }
 
 dependencies {
-    api 'org.springframework.boot:spring-boot-autoconfigure'
-    api 'org.slf4j:slf4j-api'
     annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
 
     // 서비스가 이미 가지고 있는 의존성이다. 스타터가 대신 끌고 들어가지 않도록 compileOnly 로 둔다.
+    // spring-boot-autoconfigure 를 api 로 두면 배포 POM 에 Boot 4 버전이 박혀서, BOM 을 platform() 으로 가져오는
+    // Boot 3 서비스에서는 Gradle 이 높은 버전(4.x)을 골라 Boot 3 와 4 jar 가 섞인다.
+    compileOnly 'org.springframework.boot:spring-boot-autoconfigure'
+    compileOnly 'org.slf4j:slf4j-api'
     compileOnly 'org.springframework:spring-webmvc'
     compileOnly 'jakarta.servlet:jakarta.servlet-api'
     compileOnly 'org.springframework.boot:spring-boot-restclient'
